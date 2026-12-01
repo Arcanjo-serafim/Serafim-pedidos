@@ -1,0 +1,50 @@
+name: Gerar Instalador Mega Burger
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.8.10'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller==4.10
+
+      - name: Verificar arquivos
+        shell: pwsh
+        run: |
+          if (!(Test-Path "main.py")) { throw "main.py nao foi encontrado na raiz do repositorio." }
+          if (!(Test-Path "installer.iss")) { throw "installer.iss nao foi encontrado na raiz do repositorio." }
+
+      - name: Gerar executavel
+        run: pyinstaller --clean --noconfirm --onefile --windowed --name MegaBurger main.py
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Gerar instalador do Windows
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "ISCC.exe nao encontrado." }
+          & $iscc /DMyAppVersion=1.0.0 installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Disponibilizar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mega-Burger-Instalador-Windows
+          path: Output/MegaBurger-Instalador.exe
